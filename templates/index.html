@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seedance 2.0 - AI 视频生成工具</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            background: #f0f4f8;
+            color: #333;
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .header-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .header h1 { font-size: 24px; font-weight: 600; }
+        .header .subtitle { font-size: 13px; opacity: 0.8; margin-top: 4px; }
+
+        /* API Key */
+        .api-key-section {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .api-key-section input {
+            width: 320px;
+            padding: 8px 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            outline: none;
+        }
+        .api-key-section input::placeholder { color: rgba(255,255,255,0.6); }
+        .api-key-section input:focus { background: rgba(255,255,255,0.3); }
+        .api-key-status {
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            background: #ff6b6b;
+            transition: background 0.3s;
+        }
+        .api-key-status.connected { background: #51cf66; }
+
+        /* Main Layout */
+        .main {
+            max-width: 1200px;
+            margin: 24px auto;
+            padding: 0 24px;
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 24px;
+        }
+
+        /* Card */
+        .card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+        .card-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 15px;
+            font-weight: 600;
+            color: #444;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card-body { padding: 20px; }
+
+        /* Mode Tabs */
+        .mode-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+        .mode-tab {
+            padding: 8px 18px;
+            border: 2px solid #e0e0e0;
+            border-radius: 20px;
+            background: white;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            color: #666;
+            transition: all 0.2s;
+        }
+        .mode-tab:hover { border-color: #667eea; color: #667eea; }
+        .mode-tab.active {
+            background: #667eea;
+            border-color: #667eea;
+            color: white;
+        }
+
+        /* Prompt */
+        .prompt-area {
+            width: 100%;
+            min-height: 120px;
+            border: 2px solid #e8ecf0;
+            border-radius: 12px;
+            padding: 14px;
+            font-size: 14px;
+            line-height: 1.6;
+            resize: vertical;
+            outline: none;
+            font-family: inherit;
+            transition: border-color 0.2s;
+        }
+        .prompt-area:focus { border-color: #667eea; }
+        .prompt-area::placeholder { color: #aaa; }
+        .prompt-hint {
+            margin-top: 8px;
+            font-size: 12px;
+            color: #999;
+            line-height: 1.6;
+        }
+
+        /* Upload Area */
+        .upload-section { margin-top: 20px; }
+        .upload-section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .upload-section-title .count {
+            font-size: 12px; color: #999; font-weight: 400;
+        }
+
+        .upload-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .upload-box {
+            width: 110px;
+            height: 110px;
+            border: 2px dashed #d0d5dd;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+            background: #fafbfc;
+        }
+        .upload-box:hover {
+            border-color: #667eea;
+            background: #f5f3ff;
+        }
+        .upload-box .plus {
+            font-size: 28px;
+            color: #bbb;
+            line-height: 1;
+        }
+        .upload-box .label {
+            font-size: 11px;
+            color: #999;
+            margin-top: 4px;
+        }
+        .upload-box.has-file {
+            border-style: solid;
+            border-color: #667eea;
+        }
+        .upload-box .preview {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 10px;
+        }
+        .upload-box .remove-btn {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.5);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .upload-box:hover .remove-btn { opacity: 1; }
+        .upload-box .file-name {
+            font-size: 10px;
+            color: #667eea;
+            text-align: center;
+            padding: 4px;
+            word-break: break-all;
+        }
+        .upload-box .file-icon {
+            font-size: 32px;
+            margin-bottom: 4px;
+        }
+
+        /* Frame Upload */
+        .frame-upload-row {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+        .frame-upload-item {
+            flex: 1;
+            text-align: center;
+        }
+        .frame-upload-item .frame-label {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        .frame-box {
+            width: 100%;
+            height: 140px;
+            border: 2px dashed #d0d5dd;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+            background: #fafbfc;
+        }
+        .frame-box:hover { border-color: #667eea; background: #f5f3ff; }
+        .frame-box.has-file { border-style: solid; border-color: #667eea; }
+        .frame-box .preview { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+        .frame-box .remove-btn {
+            position: absolute; top: 4px; right: 4px;
+            width: 22px; height: 22px; border-radius: 50%;
+            background: rgba(0,0,0,0.5); color: white; border: none;
+            cursor: pointer; font-size: 14px; display: flex;
+            align-items: center; justify-content: center;
+            opacity: 0; transition: opacity 0.2s;
+        }
+        .frame-box:hover .remove-btn { opacity: 1; }
+        .frame-arrow { font-size: 24px; color: #ccc; margin-top: 24px; }
+
+        /* Settings Panel */
+        .setting-group { margin-bottom: 18px; }
+        .setting-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 8px;
+        }
+        .setting-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .setting-option {
+            padding: 6px 14px;
+            border: 1.5px solid #e0e0e0;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            font-size: 13px;
+            color: #666;
+            transition: all 0.2s;
+        }
+        .setting-option:hover { border-color: #667eea; color: #667eea; }
+        .setting-option.active {
+            background: #667eea;
+            border-color: #667eea;
+            color: white;
+        }
+        .setting-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1.5px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 13px;
+            outline: none;
+        }
+        .setting-input:focus { border-color: #667eea; }
+
+        /* Toggle */
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 0;
+        }
+        .toggle-label { font-size: 13px; color: #555; }
+        .toggle {
+            width: 44px; height: 24px;
+            background: #ddd; border-radius: 12px;
+            position: relative; cursor: pointer;
+            transition: background 0.3s;
+        }
+        .toggle.active { background: #667eea; }
+        .toggle::after {
+            content: '';
+            position: absolute;
+            width: 20px; height: 20px;
+            background: white; border-radius: 50%;
+            top: 2px; left: 2px;
+            transition: transform 0.3s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .toggle.active::after { transform: translateX(20px); }
+
+        /* Generate Button */
+        .generate-btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 10px;
+        }
+        .generate-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .generate-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .generate-btn.loading {
+            background: #999;
+        }
+
+        /* Cost Estimate */
+        .cost-estimate {
+            text-align: center;
+            font-size: 12px;
+            color: #999;
+            margin-top: 8px;
+        }
+
+        /* Task List */
+        .task-list { margin-top: 24px; }
+        .task-item {
+            background: white;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+        .task-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .task-prompt {
+            font-size: 13px;
+            color: #555;
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            margin-right: 10px;
+        }
+        .task-status {
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .status-queued { background: #fff3bf; color: #e67700; }
+        .status-running { background: #d3f9d8; color: #2b8a3e; }
+        .status-succeeded { background: #d0ebff; color: #1864ab; }
+        .status-failed { background: #ffe3e3; color: #c92a2a; }
+
+        .task-meta {
+            font-size: 11px;
+            color: #999;
+            margin-bottom: 8px;
+        }
+
+        .task-video {
+            width: 100%;
+            border-radius: 8px;
+            margin-top: 8px;
+            background: #000;
+        }
+
+        .task-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .task-btn {
+            padding: 6px 14px;
+            border: 1.5px solid #667eea;
+            border-radius: 8px;
+            background: white;
+            color: #667eea;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .task-btn:hover { background: #667eea; color: white; }
+        .task-btn.primary { background: #667eea; color: white; }
+        .task-btn.primary:hover { opacity: 0.9; }
+
+        /* Progress Bar */
+        .progress-bar {
+            width: 100%;
+            height: 4px;
+            background: #eee;
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 2px;
+            transition: width 0.3s;
+            animation: progress-pulse 1.5s ease-in-out infinite;
+        }
+        @keyframes progress-pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        /* Debug Panel */
+        .debug-panel {
+            margin-top: 12px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 10px;
+            display: none;
+        }
+        .debug-panel.show { display: block; }
+        .debug-panel pre {
+            font-size: 11px;
+            color: #666;
+            white-space: pre-wrap;
+            word-break: break-all;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .debug-toggle {
+            font-size: 11px;
+            color: #999;
+            cursor: pointer;
+            text-align: center;
+            padding: 4px;
+        }
+        .debug-toggle:hover { color: #667eea; }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .main {
+                grid-template-columns: 1fr;
+            }
+            .header-inner {
+                flex-direction: column;
+                gap: 12px;
+                text-align: center;
+            }
+            .api-key-section input { width: 260px; }
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            border-radius: 10px;
+            color: white;
+            font-size: 13px;
+            z-index: 9999;
+            animation: toast-in 0.3s ease;
+            max-width: 400px;
+        }
+        .toast.error { background: #e03131; }
+        .toast.success { background: #2f9e44; }
+        .toast.info { background: #667eea; }
+        @keyframes toast-in {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Section Hide/Show */
+        .section-hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+    <div class="header-inner">
+        <div>
+            <h1>Seedance 2.0 AI 视频生成</h1>
+            <div class="subtitle">基于火山引擎 Ark API 的可视化操作界面</div>
+        </div>
+        <div class="api-key-section">
+            <div class="api-key-status" id="apiKeyStatus"></div>
+            <input type="password" id="apiKeyInput" placeholder="请输入你的 ARK API Key..."
+                   oninput="saveApiKey()" onfocus="this.type='text'" onblur="this.type='password'">
+        </div>
+    </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+    <!-- Left: Creation Area -->
+    <div class="left-panel">
+        <!-- Generation Mode -->
+        <div class="card">
+            <div class="card-header">
+                <span>创作模式</span>
+            </div>
+            <div class="card-body">
+                <div class="mode-tabs">
+                    <div class="mode-tab active" data-mode="text" onclick="switchMode('text')">文生视频</div>
+                    <div class="mode-tab" data-mode="frame" onclick="switchMode('frame')">首尾帧</div>
+                    <div class="mode-tab" data-mode="multi" onclick="switchMode('multi')">多模态参考</div>
+                </div>
+
+                <!-- Prompt -->
+                <textarea class="prompt-area" id="promptInput"
+                    placeholder="输入文字，描述你想创作的画面内容、运动方式等。&#10;&#10;例如：一个3D形象的小男孩，在公园滑滑板。阳光明媚，画面色彩鲜艳。"></textarea>
+                <div class="prompt-hint">
+                    <span id="promptHintText">
+                        提示：详细描述画面内容、人物动作、镜头运动、光线氛围等，效果更好。
+                    </span>
+                </div>
+
+                <!-- First/Last Frame Mode -->
+                <div class="upload-section section-hidden" id="frameSection">
+                    <div class="upload-section-title">首帧 / 尾帧图片</div>
+                    <div class="frame-upload-row">
+                        <div class="frame-upload-item">
+                            <div class="frame-label">首帧</div>
+                            <div class="frame-box" id="firstFrameBox" onclick="triggerUpload('firstFrame')">
+                                <span class="plus">+</span>
+                                <span class="label">上传首帧图片</span>
+                            </div>
+                            <input type="file" id="firstFrameInput" accept="image/*" hidden onchange="handleFrameUpload('firstFrame', event)">
+                        </div>
+                        <div class="frame-arrow">&#8644;</div>
+                        <div class="frame-upload-item">
+                            <div class="frame-label">尾帧</div>
+                            <div class="frame-box" id="lastFrameBox" onclick="triggerUpload('lastFrame')">
+                                <span class="plus">+</span>
+                                <span class="label">上传尾帧图片</span>
+                            </div>
+                            <input type="file" id="lastFrameInput" accept="image/*" hidden onchange="handleFrameUpload('lastFrame', event)">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Multi-modal Reference Section -->
+                <div class="upload-section section-hidden" id="multiSection">
+                    <!-- Reference Images -->
+                    <div class="upload-section-title">
+                        参考图片 <span class="count" id="imageCount">(0/9)</span>
+                    </div>
+                    <div class="upload-grid" id="imageGrid">
+                        <div class="upload-box" onclick="addImage()">
+                            <span class="plus">+</span>
+                            <span class="label">添加图片</span>
+                        </div>
+                    </div>
+                    <input type="file" id="imageInput" accept="image/*" multiple hidden onchange="handleImageUpload(event)">
+
+                    <!-- Reference Videos -->
+                    <div class="upload-section-title" style="margin-top:16px">
+                        参考视频 <span class="count" id="videoCount">(0/3)</span>
+                    </div>
+                    <div class="upload-grid" id="videoGrid">
+                        <div class="upload-box" onclick="addVideo()">
+                            <span class="plus">+</span>
+                            <span class="label">添加视频</span>
+                        </div>
+                    </div>
+                    <input type="file" id="videoInput" accept="video/*" multiple hidden onchange="handleVideoUpload(event)">
+
+                    <!-- Reference Audios -->
+                    <div class="upload-section-title" style="margin-top:16px">
+                        参考音频 <span class="count" id="audioCount">(0/3)</span>
+                    </div>
+                    <div class="upload-grid" id="audioGrid">
+                        <div class="upload-box" onclick="addAudio()">
+                            <span class="plus">+</span>
+                            <span class="label">添加音频</span>
+                        </div>
+                    </div>
+                    <input type="file" id="audioInput" accept="audio/*" multiple hidden onchange="handleAudioUpload(event)">
+
+                    <div class="prompt-hint" style="margin-top:12px">
+                        多模态提示词技巧：在提示词中用 <b>@image1</b>、<b>@video1</b>、<b>@audio1</b> 引用上传的素材。<br>
+                        例如："@image1 的人物在海边跑步，背景音乐使用 @audio1，运动方式参考 @video1"
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Task Results -->
+        <div class="task-list" id="taskList">
+            <!-- Tasks will be dynamically added here -->
+        </div>
+    </div>
+
+    <!-- Right: Settings Panel -->
+    <div class="right-panel">
+        <div class="card">
+            <div class="card-header">生成设置</div>
+            <div class="card-body">
+                <!-- Model -->
+                <div class="setting-group">
+                    <div class="setting-label">模型</div>
+                    <div class="setting-options" id="modelOptions">
+                        <div class="setting-option active" data-value="doubao-seedance-2-0-260128" onclick="selectOption('model', this)">Seedance 2.0</div>
+                        <div class="setting-option" data-value="doubao-seedance-2-0-fast-260128" onclick="selectOption('model', this)">Fast (快速)</div>
+                    </div>
+                </div>
+
+                <!-- Custom Endpoint ID -->
+                <div class="setting-group">
+                    <div class="setting-label">自定义接入点 ID (可选)</div>
+                    <input type="text" class="setting-input" id="endpointInput"
+                           placeholder="如: ep-xxxxxxxxxx (留空则用上面选择的模型)">
+                </div>
+
+                <!-- Aspect Ratio -->
+                <div class="setting-group">
+                    <div class="setting-label">画面比例</div>
+                    <div class="setting-options" id="ratioOptions">
+                        <div class="setting-option active" data-value="16:9" onclick="selectOption('ratio', this)">16:9</div>
+                        <div class="setting-option" data-value="9:16" onclick="selectOption('ratio', this)">9:16</div>
+                        <div class="setting-option" data-value="4:3" onclick="selectOption('ratio', this)">4:3</div>
+                        <div class="setting-option" data-value="3:4" onclick="selectOption('ratio', this)">3:4</div>
+                        <div class="setting-option" data-value="1:1" onclick="selectOption('ratio', this)">1:1</div>
+                        <div class="setting-option" data-value="21:9" onclick="selectOption('ratio', this)">21:9</div>
+                    </div>
+                </div>
+
+                <!-- Duration -->
+                <div class="setting-group">
+                    <div class="setting-label">视频时长</div>
+                    <div class="setting-options" id="durationOptions">
+                        <div class="setting-option active" data-value="5" onclick="selectOption('duration', this)">5 秒</div>
+                        <div class="setting-option" data-value="10" onclick="selectOption('duration', this)">10 秒</div>
+                        <div class="setting-option" data-value="15" onclick="selectOption('duration', this)">15 秒</div>
+                    </div>
+                </div>
+
+                <!-- Resolution -->
+                <div class="setting-group">
+                    <div class="setting-label">分辨率</div>
+                    <div class="setting-options" id="resolutionOptions">
+                        <div class="setting-option" data-value="720p" onclick="selectOption('resolution', this)">720p</div>
+                        <div class="setting-option active" data-value="1080p" onclick="selectOption('resolution', this)">1080p</div>
+                    </div>
+                </div>
+
+                <!-- Toggles -->
+                <div class="setting-group">
+                    <div class="toggle-row">
+                        <span class="toggle-label">生成音频 (对话/音效/音乐)</span>
+                        <div class="toggle" id="audioToggle" onclick="toggleOption(this)"></div>
+                    </div>
+                    <div class="toggle-row">
+                        <span class="toggle-label">返回尾帧 (用于视频拼接)</span>
+                        <div class="toggle" id="lastFrameToggle" onclick="toggleOption(this)"></div>
+                    </div>
+                    <div class="toggle-row">
+                        <span class="toggle-label">添加水印</span>
+                        <div class="toggle" id="watermarkToggle" onclick="toggleOption(this)"></div>
+                    </div>
+                </div>
+
+                <!-- Generate Button -->
+                <button class="generate-btn" id="generateBtn" onclick="submitGeneration()">
+                    开始生成
+                </button>
+                <div class="cost-estimate" id="costEstimate">
+                    预估消耗: 5秒 1080p 约 6.5 元
+                </div>
+            </div>
+        </div>
+
+        <!-- Tips Card -->
+        <div class="card" style="margin-top: 16px;">
+            <div class="card-header">使用提示</div>
+            <div class="card-body" style="font-size: 12px; color: #777; line-height: 1.8;">
+                <p><b>1.</b> 首次使用请在右上角输入 API Key</p>
+                <p><b>2.</b> 描述越详细，生成效果越好</p>
+                <p><b>3.</b> 生成通常需要 60-120 秒</p>
+                <p><b>4.</b> 视频链接 24 小时后过期，请及时下载</p>
+                <p><b>5.</b> 多模态模式下用 @image1 等标记引用素材</p>
+                <p><b>6.</b> 下载的视频保存在 downloads 文件夹</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==================== State ====================
+const state = {
+    apiKey: localStorage.getItem('seedance_api_key') || '',
+    mode: 'text',  // text, frame, multi
+    model: 'doubao-seedance-2-0-260128',
+    ratio: '16:9',
+    duration: '5',
+    resolution: '1080p',
+    generateAudio: false,
+    returnLastFrame: false,
+    watermark: false,
+    firstFrame: null,
+    lastFrame: null,
+    images: [],
+    videos: [],
+    audios: [],
+    tasks: [],
+    isGenerating: false,
+};
+
+// ==================== Init ====================
+window.onload = function() {
+    const input = document.getElementById('apiKeyInput');
+    input.value = state.apiKey;
+    updateApiKeyStatus();
+};
+
+// ==================== API Key ====================
+function saveApiKey() {
+    state.apiKey = document.getElementById('apiKeyInput').value.trim();
+    localStorage.setItem('seedance_api_key', state.apiKey);
+    updateApiKeyStatus();
+}
+
+function updateApiKeyStatus() {
+    const dot = document.getElementById('apiKeyStatus');
+    dot.className = state.apiKey ? 'api-key-status connected' : 'api-key-status';
+}
+
+// ==================== Mode Switch ====================
+function switchMode(mode) {
+    state.mode = mode;
+    document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+    document.querySelector(`.mode-tab[data-mode="${mode}"]`).classList.add('active');
+
+    document.getElementById('frameSection').classList.toggle('section-hidden', mode !== 'frame');
+    document.getElementById('multiSection').classList.toggle('section-hidden', mode !== 'multi');
+
+    const hint = document.getElementById('promptHintText');
+    if (mode === 'text') {
+        hint.textContent = '提示：详细描述画面内容、人物动作、镜头运动、光线氛围等，效果更好。';
+    } else if (mode === 'frame') {
+        hint.textContent = '提示：上传首帧和/或尾帧图片，AI 会生成两帧之间的过渡视频。提示词描述过渡动作。';
+    } else {
+        hint.innerHTML = '提示：上传参考素材后，在提示词中用 <b>@image1</b>、<b>@video1</b>、<b>@audio1</b> 引用。';
+    }
+}
+
+// ==================== Settings ====================
+function selectOption(type, el) {
+    el.parentElement.querySelectorAll('.setting-option').forEach(o => o.classList.remove('active'));
+    el.classList.add('active');
+    state[type] = el.dataset.value;
+    updateCostEstimate();
+}
+
+function toggleOption(el) {
+    el.classList.toggle('active');
+    const id = el.id;
+    if (id === 'audioToggle') state.generateAudio = el.classList.contains('active');
+    if (id === 'lastFrameToggle') state.returnLastFrame = el.classList.contains('active');
+    if (id === 'watermarkToggle') state.watermark = el.classList.contains('active');
+}
+
+function updateCostEstimate() {
+    const d = parseInt(state.duration);
+    const is1080 = state.resolution === '1080p';
+    let cost = d === 5 ? (is1080 ? 6.5 : 2) : d === 10 ? (is1080 ? 13 : 4) : (is1080 ? 19.5 : 6);
+    document.getElementById('costEstimate').textContent = `预估消耗: ${state.duration}秒 ${state.resolution} 约 ${cost} 元`;
+}
+
+// ==================== File Upload Helpers ====================
+function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+}
+
+function triggerUpload(type) {
+    document.getElementById(type + 'Input').click();
+}
+
+// ==================== Frame Upload ====================
+async function handleFrameUpload(type, event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) {
+        showToast('图片文件不能超过 20MB', 'error');
+        return;
+    }
+    const base64 = await fileToBase64(file);
+    state[type === 'firstFrame' ? 'firstFrame' : 'lastFrame'] = base64;
+
+    const box = document.getElementById(type + 'Box');
+    box.innerHTML = `
+        <img class="preview" src="${base64}" alt="${type}">
+        <button class="remove-btn" onclick="event.stopPropagation(); removeFrame('${type}')">&times;</button>
+    `;
+    box.classList.add('has-file');
+}
+
+function removeFrame(type) {
+    state[type === 'firstFrame' ? 'firstFrame' : 'lastFrame'] = null;
+    const box = document.getElementById(type + 'Box');
+    box.innerHTML = `<span class="plus">+</span><span class="label">上传${type === 'firstFrame' ? '首' : '尾'}帧图片</span>`;
+    box.classList.remove('has-file');
+    document.getElementById(type + 'Input').value = '';
+}
+
+// ==================== Image Upload ====================
+function addImage() {
+    if (state.images.length >= 9) {
+        showToast('最多上传 9 张参考图片', 'error');
+        return;
+    }
+    document.getElementById('imageInput').click();
+}
+
+async function handleImageUpload(event) {
+    const files = Array.from(event.target.files);
+    for (const file of files) {
+        if (state.images.length >= 9) break;
+        if (file.size > 20 * 1024 * 1024) {
+            showToast(`${file.name} 超过 20MB，已跳过`, 'error');
+            continue;
+        }
+        const base64 = await fileToBase64(file);
+        state.images.push({ name: file.name, data: base64 });
+    }
+    renderImageGrid();
+    event.target.value = '';
+}
+
+function removeImage(index) {
+    state.images.splice(index, 1);
+    renderImageGrid();
+}
+
+function renderImageGrid() {
+    const grid = document.getElementById('imageGrid');
+    grid.innerHTML = '';
+    state.images.forEach((img, i) => {
+        const box = document.createElement('div');
+        box.className = 'upload-box has-file';
+        box.innerHTML = `
+            <img class="preview" src="${img.data}" alt="image${i+1}">
+            <button class="remove-btn" onclick="event.stopPropagation(); removeImage(${i})">&times;</button>
+        `;
+        grid.appendChild(box);
+    });
+    if (state.images.length < 9) {
+        const addBox = document.createElement('div');
+        addBox.className = 'upload-box';
+        addBox.onclick = addImage;
+        addBox.innerHTML = '<span class="plus">+</span><span class="label">添加图片</span>';
+        grid.appendChild(addBox);
+    }
+    document.getElementById('imageCount').textContent = `(${state.images.length}/9)`;
+}
+
+// ==================== Video Upload ====================
+function addVideo() {
+    if (state.videos.length >= 3) {
+        showToast('最多上传 3 个参考视频', 'error');
+        return;
+    }
+    document.getElementById('videoInput').click();
+}
+
+async function handleVideoUpload(event) {
+    const files = Array.from(event.target.files);
+    for (const file of files) {
+        if (state.videos.length >= 3) break;
+        if (file.size > 100 * 1024 * 1024) {
+            showToast(`${file.name} 超过 100MB，已跳过`, 'error');
+            continue;
+        }
+        const base64 = await fileToBase64(file);
+        state.videos.push({ name: file.name, data: base64 });
+    }
+    renderVideoGrid();
+    event.target.value = '';
+}
+
+function removeVideo(index) {
+    state.videos.splice(index, 1);
+    renderVideoGrid();
+}
+
+function renderVideoGrid() {
+    const grid = document.getElementById('videoGrid');
+    grid.innerHTML = '';
+    state.videos.forEach((vid, i) => {
+        const box = document.createElement('div');
+        box.className = 'upload-box has-file';
+        box.innerHTML = `
+            <div class="file-icon">&#127909;</div>
+            <div class="file-name">${vid.name}</div>
+            <button class="remove-btn" onclick="event.stopPropagation(); removeVideo(${i})">&times;</button>
+        `;
+        grid.appendChild(box);
+    });
+    if (state.videos.length < 3) {
+        const addBox = document.createElement('div');
+        addBox.className = 'upload-box';
+        addBox.onclick = addVideo;
+        addBox.innerHTML = '<span class="plus">+</span><span class="label">添加视频</span>';
+        grid.appendChild(addBox);
+    }
+    document.getElementById('videoCount').textContent = `(${state.videos.length}/3)`;
+}
+
+// ==================== Audio Upload ====================
+function addAudio() {
+    if (state.audios.length >= 3) {
+        showToast('最多上传 3 个参考音频', 'error');
+        return;
+    }
+    document.getElementById('audioInput').click();
+}
+
+async function handleAudioUpload(event) {
+    const files = Array.from(event.target.files);
+    for (const file of files) {
+        if (state.audios.length >= 3) break;
+        if (file.size > 30 * 1024 * 1024) {
+            showToast(`${file.name} 超过 30MB，已跳过`, 'error');
+            continue;
+        }
+        const base64 = await fileToBase64(file);
+        state.audios.push({ name: file.name, data: base64 });
+    }
+    renderAudioGrid();
+    event.target.value = '';
+}
+
+function removeAudio(index) {
+    state.audios.splice(index, 1);
+    renderAudioGrid();
+}
+
+function renderAudioGrid() {
+    const grid = document.getElementById('audioGrid');
+    grid.innerHTML = '';
+    state.audios.forEach((aud, i) => {
+        const box = document.createElement('div');
+        box.className = 'upload-box has-file';
+        box.innerHTML = `
+            <div class="file-icon">&#127925;</div>
+            <div class="file-name">${aud.name}</div>
+            <button class="remove-btn" onclick="event.stopPropagation(); removeAudio(${i})">&times;</button>
+        `;
+        grid.appendChild(box);
+    });
+    if (state.audios.length < 3) {
+        const addBox = document.createElement('div');
+        addBox.className = 'upload-box';
+        addBox.onclick = addAudio;
+        addBox.innerHTML = '<span class="plus">+</span><span class="label">添加音频</span>';
+        grid.appendChild(addBox);
+    }
+    document.getElementById('audioCount').textContent = `(${state.audios.length}/3)`;
+}
+
+// ==================== Submit Generation ====================
+async function submitGeneration() {
+    if (!state.apiKey) {
+        showToast('请先在右上角输入 API Key', 'error');
+        return;
+    }
+    const prompt = document.getElementById('promptInput').value.trim();
+    if (!prompt) {
+        showToast('请输入提示词', 'error');
+        return;
+    }
+    if (state.isGenerating) return;
+
+    state.isGenerating = true;
+    const btn = document.getElementById('generateBtn');
+    btn.disabled = true;
+    btn.classList.add('loading');
+    btn.textContent = '提交中...';
+
+    const endpointId = document.getElementById('endpointInput').value.trim();
+
+    const body = {
+        api_key: state.apiKey,
+        model: endpointId || state.model,
+        prompt: prompt,
+        ui_mode: state.mode,
+        ratio: state.ratio,
+        duration: parseInt(state.duration),
+        resolution: state.resolution,
+        watermark: state.watermark,
+        generate_audio: state.generateAudio,
+        return_last_frame: state.returnLastFrame,
+    };
+
+    // Add frames
+    if (state.mode === 'frame') {
+        if (state.firstFrame) body.first_frame = state.firstFrame;
+        if (state.lastFrame) body.last_frame = state.lastFrame;
+    }
+
+    // Add multimodal references
+    if (state.mode === 'multi') {
+        body.images = state.images.map(img => img.data);
+        body.videos = state.videos.map(vid => vid.data);
+        body.audios = state.audios.map(aud => aud.data);
+    }
+
+    try {
+        const resp = await fetch('/api/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+
+        const data = await resp.json();
+
+        if (!resp.ok) {
+            showToast(data.error || '生成失败', 'error');
+            if (data.raw_response) {
+                console.log('API Raw Response:', data.raw_response);
+            }
+            return;
+        }
+
+        showToast('任务已提交，正在生成中...', 'success');
+
+        const task = {
+            id: data.task_id,
+            status: data.status || 'queued',
+            prompt: prompt.substring(0, 100),
+            model: endpointId || state.model,
+            ratio: state.ratio,
+            duration: state.duration,
+            resolution: state.resolution,
+            created_at: new Date().toLocaleString(),
+            video_url: null,
+            local_file: null,
+            raw_response: data.raw_response,
+            error_message: null,
+            pollCount: 0,
+        };
+        state.tasks.unshift(task);
+        renderTasks();
+
+        // Start polling
+        pollTask(task);
+
+    } catch (e) {
+        showToast('请求失败: ' + e.message, 'error');
+    } finally {
+        state.isGenerating = false;
+        btn.disabled = false;
+        btn.classList.remove('loading');
+        btn.textContent = '开始生成';
+    }
+}
+
+// ==================== Poll Task ====================
+async function pollTask(task) {
+    const maxPolls = 120;  // Max ~10 minutes
+    const interval = 5000; // 5 seconds
+
+    const poll = async () => {
+        if (task.pollCount >= maxPolls) {
+            task.status = 'timeout';
+            task.error_message = '轮询超时，请检查任务状态';
+            renderTasks();
+            return;
+        }
+
+        task.pollCount++;
+
+        try {
+            const resp = await fetch(`/api/task/${task.id}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ api_key: state.apiKey }),
+            });
+
+            const data = await resp.json();
+
+            if (!resp.ok) {
+                console.log('Poll error:', data);
+                // Continue polling on transient errors
+                if (task.pollCount < 5) {
+                    setTimeout(poll, interval);
+                    return;
+                }
+                task.status = 'failed';
+                task.error_message = data.error || '查询失败';
+                renderTasks();
+                return;
+            }
+
+            task.status = data.status;
+            task.raw_response = data.raw_response;
+
+            if (data.status === 'succeeded') {
+                task.video_url = data.video_url;
+                task.last_frame_url = data.last_frame_url;
+                showToast('视频生成成功！', 'success');
+                renderTasks();
+                return;
+            }
+
+            if (data.status === 'failed') {
+                task.error_message = data.error_message || '生成失败';
+                showToast('视频生成失败: ' + task.error_message, 'error');
+                renderTasks();
+                return;
+            }
+
+            if (data.status === 'cancelled' || data.status === 'expired') {
+                task.error_message = `任务状态: ${data.status}`;
+                renderTasks();
+                return;
+            }
+
+            // Still running, continue polling
+            renderTasks();
+            setTimeout(poll, interval);
+
+        } catch (e) {
+            console.error('Poll exception:', e);
+            setTimeout(poll, interval);
+        }
+    };
+
+    setTimeout(poll, interval);
+}
+
+// ==================== Render Tasks ====================
+function renderTasks() {
+    const container = document.getElementById('taskList');
+    container.innerHTML = '';
+
+    state.tasks.forEach((task, index) => {
+        const item = document.createElement('div');
+        item.className = 'task-item';
+
+        const statusClass = {
+            'queued': 'status-queued',
+            'running': 'status-running',
+            'succeeded': 'status-succeeded',
+            'failed': 'status-failed',
+            'timeout': 'status-failed',
+            'cancelled': 'status-failed',
+            'expired': 'status-failed',
+        }[task.status] || 'status-queued';
+
+        const statusText = {
+            'queued': '排队中',
+            'running': '生成中',
+            'succeeded': '已完成',
+            'failed': '失败',
+            'timeout': '超时',
+            'cancelled': '已取消',
+            'expired': '已过期',
+        }[task.status] || task.status;
+
+        let html = `
+            <div class="task-header">
+                <div class="task-prompt" title="${escapeHtml(task.prompt)}">${escapeHtml(task.prompt)}</div>
+                <span class="task-status ${statusClass}">${statusText}</span>
+            </div>
+            <div class="task-meta">
+                ${task.created_at} | ${task.model} | ${task.ratio} | ${task.duration}秒 | ${task.resolution}
+            </div>
+        `;
+
+        // Progress bar for running tasks
+        if (task.status === 'queued' || task.status === 'running') {
+            const progress = Math.min(95, task.pollCount * 5);
+            html += `
+                <div class="progress-bar">
+                    <div class="progress-bar-fill" style="width: ${progress}%"></div>
+                </div>
+                <div style="font-size:11px; color:#999; margin-top:4px; text-align:center">
+                    已等待 ${task.pollCount * 5} 秒...
+                </div>
+            `;
+        }
+
+        // Error message
+        if (task.error_message) {
+            html += `<div style="color:#c92a2a; font-size:12px; margin-top:8px">${escapeHtml(task.error_message)}</div>`;
+        }
+
+        // Video player
+        if (task.status === 'succeeded' && task.video_url) {
+            html += `
+                <video class="task-video" controls autoplay loop muted>
+                    <source src="${task.local_file ? '/api/serve/' + task.local_file : task.video_url}" type="video/mp4">
+                </video>
+                <div class="task-actions">
+                    <button class="task-btn primary" onclick="downloadTask(${index})">
+                        ${task.local_file ? '已下载' : '下载视频'}
+                    </button>
+                    <a class="task-btn" href="${task.video_url}" target="_blank">新窗口打开</a>
+                </div>
+            `;
+        }
+
+        // Debug toggle
+        html += `
+            <div class="debug-toggle" onclick="toggleDebug(this)">查看调试信息</div>
+            <div class="debug-panel">
+                <pre>${JSON.stringify(task.raw_response, null, 2)}</pre>
+            </div>
+        `;
+
+        item.innerHTML = html;
+        container.appendChild(item);
+    });
+}
+
+function toggleDebug(el) {
+    const panel = el.nextElementSibling;
+    panel.classList.toggle('show');
+    el.textContent = panel.classList.contains('show') ? '隐藏调试信息' : '查看调试信息';
+}
+
+// ==================== Download ====================
+async function downloadTask(index) {
+    const task = state.tasks[index];
+    if (!task.video_url) return;
+    if (task.local_file) {
+        showToast('视频已下载', 'info');
+        return;
+    }
+
+    try {
+        const resp = await fetch('/api/download', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                video_url: task.video_url,
+                task_id: task.id,
+            }),
+        });
+
+        const data = await resp.json();
+        if (resp.ok) {
+            task.local_file = data.filename;
+            showToast(`视频已保存: ${data.filename}`, 'success');
+            renderTasks();
+        } else {
+            showToast(data.error || '下载失败', 'error');
+        }
+    } catch (e) {
+        showToast('下载失败: ' + e.message, 'error');
+    }
+}
+
+// ==================== Utility ====================
+function showToast(message, type = 'info') {
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 4000);
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+</script>
+
+</body>
+</html>
